@@ -1,0 +1,99 @@
+// ============================================================================
+// EXPERIMENTAL PRE-ALPHA REFERENCE ONLY — DO NOT USE FOR PRODUCTION DATA
+// ============================================================================
+// Target language: Blood (anomalyco/blood, v0.0.25–v0.0.26, Dec 2026)
+// Status: Pre-alpha (no backward compatibility before 1.0, ownership checker
+//         has known gaps, unaudited crypto/TLS, no browser DOM UI runtime).
+// Purpose: Shows how the CVG Shuttle Detailing Tracker's core data model,
+//          typed effects (`needs`), refinement types, and test-first philosophy
+//          map cleanly into Blood syntax.
+// Note:    NOT compiled/executed unless the Blood toolchain is installed.
+// ============================================================================
+
+namespace cvg_tracker
+
+// Refinement type: percentage is guaranteed by the type to stay within 0..100.
+type Percent = u8 where self <= 100
+
+// Status of a shuttle for a given week.
+// Done carries the Unix epoch seconds recorded when marked complete.
+enum DetailStatus {
+  Pending
+  Done(i64)
+}
+
+@derive(std.Json, Eq, Show)
+struct Shuttle {
+  id: str
+  name: str
+  is_sample: bool
+}
+
+@derive(std.Json, Eq, Show)
+struct PhotoEntry {
+  id: str
+  week_key: str
+  shuttle_id: str
+  taken_at_unix: i64
+  comment: str
+}
+
+@derive(std.Json, Eq, Show)
+struct WeekTotals {
+  completed: u64
+  remaining: u64
+  total_shuttles: u64
+  total_photos: u64
+  percent_done: Percent
+}
+
+// One-tap toggle: marks a shuttle Done using the injected Clock service,
+// or flips it back to Pending if tapped by mistake.
+fn toggle_status(current: DetailStatus) -> DetailStatus needs { std.time.Clock } {
+  match current {
+    .Pending => .Done(std.time.Clock.now_unix())
+    .Done(_) => .Pending
+  }
+}
+
+// Pure calculation: zero side effects declared, so tests need zero mocks.
+fn compute_percent(completed: u64, total: u64) -> Percent {
+  if total == 0 {
+    return 0
+  }
+  let raw = (completed * 100) / total
+  if raw > 100 { 100 } else { raw as u8 }
+}
+
+fn summarize_week(completed: u64, remaining: u64, total_photos: u64) -> WeekTotals {
+  let total = completed + remaining
+  WeekTotals {
+    completed,
+    remaining,
+    total_shuttles: total,
+    total_photos,
+    percent_done: compute_percent(completed, total),
+  }
+}
+
+// Built-in unit tests (run with `blood test` if Blood toolchain is installed).
+test "empty week reports zero totals safely" {
+  let t = summarize_week(0, 0, 0)
+  assert t.total_shuttles == 0
+  assert t.percent_done == 0
+}
+
+test "week totals match completed plus remaining" {
+  let t = summarize_week(5, 3, 12)
+  assert t.total_shuttles == 8
+  assert t.total_photos == 12
+  assert t.percent_done == 62
+}
+
+// Property-based test demonstrating Blood's deterministic Tape generator.
+test "percent never exceeds 100 for any completed <= total" (seed: u64, mut random: std.Tape) {
+  let total = random.pick(500)
+  let completed = if total == 0 { 0 } else { random.pick(total) }
+  let pct = compute_percent(completed, total)
+  assert pct <= 100
+}

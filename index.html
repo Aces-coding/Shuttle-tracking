@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="description" content="Mobile-first Vohnt CVG Bus Shuttle Interior Cleaning Tracker with quarterly & weekly tracking, auto-dated photo logs, and secure sharing.">
+  <title>Vohnt — CVG Bus Shuttle Interior Cleaning</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <!-- Password-Only Login Screen (No Username Needed) -->
+  <div id="loginScreen" class="login-screen">
+    <div class="login-card">
+      <p class="eyebrow">Aces Auto Detailing · Secure Access</p>
+      <h1>Vohnt — CVG Bus Shuttle Interior Cleaning</h1>
+      <p class="login-sub">Enter your Admin or Read-Only Viewer password to continue.</p>
+      <form id="loginForm" autocomplete="off">
+        <label class="field-label" for="loginPasswordInput">Password</label>
+        <input
+          id="loginPasswordInput"
+          class="text-input"
+          type="password"
+          placeholder="Enter password"
+          autocomplete="current-password"
+          required
+        >
+        <div id="loginError" class="login-error hidden" role="alert"></div>
+        <button id="loginSubmitBtn" class="btn btn-primary btn-full" type="submit">Unlock Tracker</button>
+      </form>
+      <p class="login-foot">Protected by PBKDF2 hashing, rate-limiting lockout, and HttpOnly session cookies.</p>
+    </div>
+  </div>
+
+  <!-- Main Authenticated App -->
+  <div id="appShell" class="app-shell hidden">
+    <header class="app-header">
+      <div class="header-title-row">
+        <div>
+          <p class="eyebrow">Aces Auto Detailing · CVG Contract</p>
+          <h1>Vohnt — CVG Bus Shuttle Interior Cleaning</h1>
+        </div>
+        <div class="header-badges">
+          <span id="roleBadge" class="role-badge">Admin</span>
+          <button id="logoutBtn" class="btn btn-mini-ghost" type="button">Log Out</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Quarter + Week Dashboard Card -->
+    <section class="dashboard-card" aria-label="Quarter and Weekly Progress Dashboard">
+      <!-- Quarter Selector Pills -->
+      <div class="quarter-bar">
+        <div class="year-control">
+          <button id="prevYearBtn" class="btn btn-tiny" type="button" aria-label="Previous year">◀</button>
+          <span id="yearLabel" class="year-label">2026</span>
+          <button id="nextYearBtn" class="btn btn-tiny" type="button" aria-label="Next year">▶</button>
+        </div>
+        <div class="quarter-pills" role="group" aria-label="Select quarter">
+          <button class="quarter-pill" data-quarter="1" type="button">Q1<span>Jan–Mar</span></button>
+          <button class="quarter-pill" data-quarter="2" type="button">Q2<span>Apr–Jun</span></button>
+          <button class="quarter-pill" data-quarter="3" type="button">Q3<span>Jul–Sep</span></button>
+          <button class="quarter-pill" data-quarter="4" type="button">Q4<span>Oct–Dec</span></button>
+        </div>
+      </div>
+
+      <!-- Quarter Totals -->
+      <div class="summary-block">
+        <div class="summary-head">
+          <span id="quarterTitle" class="summary-title">Quarter Totals (Q4 2026)</span>
+          <span id="quarterPercent" class="progress-percent">0%</span>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-box stat-done">
+            <span class="stat-label">Completed</span>
+            <span id="qCompleted" class="stat-value">0</span>
+          </div>
+          <div class="stat-box stat-remaining">
+            <span class="stat-label">Remaining</span>
+            <span id="qRemaining" class="stat-value">25</span>
+          </div>
+          <div class="stat-box stat-total">
+            <span class="stat-label">Total Fleet</span>
+            <span id="qTotal" class="stat-value">25</span>
+          </div>
+          <div class="stat-box stat-photos">
+            <span class="stat-label">Qtr Photos</span>
+            <span id="qPhotos" class="stat-value">0</span>
+          </div>
+        </div>
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="quarterProgressBar">
+          <div id="quarterProgressFill" class="progress-fill"></div>
+        </div>
+      </div>
+
+      <!-- Week Switcher & Week Totals -->
+      <div class="summary-block week-block">
+        <div class="week-switcher">
+          <button id="prevWeekBtn" class="btn btn-icon" type="button" aria-label="Previous week">← Prev Week</button>
+          <div class="week-label-wrap">
+            <div id="weekRangeLabel" class="week-range">Week of ...</div>
+            <button id="currentWeekBtn" class="link-btn hidden" type="button">Jump to Today</button>
+          </div>
+          <button id="nextWeekBtn" class="btn btn-icon" type="button" aria-label="Next week">Next Week →</button>
+        </div>
+        <div class="week-stats-row">
+          <div class="week-stat">Done this week: <strong id="wCompleted" class="accent-done">0</strong></div>
+          <div class="week-stat">Remaining: <strong id="wRemaining" class="accent-pending">25</strong></div>
+          <div class="week-stat">Photos this week: <strong id="wPhotos" class="accent-sky">0</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Actions Bar (Admin controls hidden automatically for Viewers) -->
+    <section class="actions-panel" aria-label="Fleet, Sharing, and Export Actions">
+      <div id="adminPrimaryActions" class="actions-row primary-actions">
+        <button id="addShuttleBtn" class="btn btn-primary" type="button">+ Add Shuttle</button>
+        <button id="bulkPasteBtn" class="btn btn-secondary" type="button">Bulk Paste List</button>
+        <button id="shareModalBtn" class="btn btn-secondary" type="button">Share Link</button>
+      </div>
+      <div class="actions-row secondary-actions">
+        <button id="exportQuarterCsvBtn" class="btn btn-ghost" type="button">Export Quarter CSV</button>
+        <button id="exportWeekCsvBtn" class="btn btn-ghost" type="button">Export Week CSV</button>
+        <button id="exportJsonBtn" class="btn btn-ghost admin-only" type="button">Export Backup</button>
+        <label class="btn btn-ghost file-btn admin-only" for="importFileInput">
+          Import Backup
+          <input id="importFileInput" type="file" accept=".json,application/json" hidden>
+        </label>
+      </div>
+    </section>
+
+    <!-- Filter Tabs: All / Longterm / Employee / Not Done / Done -->
+    <nav class="filter-tabs" aria-label="Filter shuttles by group or status">
+      <button class="filter-tab active" data-filter="all" type="button">All <span id="countAll" class="tab-count">0</span></button>
+      <button class="filter-tab" data-filter="Longterm" type="button">Longterm <span id="countLongterm" class="tab-count">0</span></button>
+      <button class="filter-tab" data-filter="Employee" type="button">Employee <span id="countEmployee" class="tab-count">0</span></button>
+      <button class="filter-tab" data-filter="pending" type="button">Not Done <span id="countPending" class="tab-count">0</span></button>
+      <button class="filter-tab" data-filter="done" type="button">Done <span id="countDone" class="tab-count">0</span></button>
+    </nav>
+
+    <!-- Shuttle List -->
+    <main id="shuttleList" class="shuttle-list" aria-live="polite"></main>
+
+    <!-- Empty State -->
+    <div id="emptyState" class="empty-state hidden">
+      <h2 id="emptyStateTitle">No shuttles found</h2>
+      <p id="emptyStateText">Try another filter tab or add a shuttle.</p>
+    </div>
+
+    <footer class="app-footer">
+      <p>Synced live with encrypted server storage. Photos are compressed automatically and date-stamped on upload.</p>
+    </footer>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Modal: Add / Edit Shuttle -->
+  <div id="shuttleModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="shuttleModalTitle">
+    <div class="modal-backdrop" data-close="shuttleModal"></div>
+    <div class="modal-content">
+      <h2 id="shuttleModalTitle">Add Shuttle</h2>
+      <form id="shuttleForm">
+        <input type="hidden" id="editShuttleId">
+        <div class="two-col">
+          <div>
+            <label class="field-label" for="shuttleNumberInput">Bus #</label>
+            <input id="shuttleNumberInput" class="text-input" type="text" maxlength="20" placeholder="e.g., 64">
+          </div>
+          <div>
+            <label class="field-label" for="shuttleGroupInput">Group</label>
+            <select id="shuttleGroupInput" class="text-input">
+              <option value="Longterm">Longterm</option>
+              <option value="Employee">Employee</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+        <label class="field-label" for="shuttleNameInput">Display Name</label>
+        <input id="shuttleNameInput" class="text-input" type="text" maxlength="80" placeholder="e.g., Bus #64" required>
+        <div class="two-col">
+          <div>
+            <label class="field-label" for="shuttleModelInput">Model</label>
+            <input id="shuttleModelInput" class="text-input" type="text" maxlength="40" placeholder="Ford E 350">
+          </div>
+          <div>
+            <label class="field-label" for="shuttleYearInput">Year</label>
+            <input id="shuttleYearInput" class="text-input" type="number" min="1990" max="2100" placeholder="2024">
+          </div>
+        </div>
+        <div class="two-col">
+          <div>
+            <label class="field-label" for="shuttlePlateInput">License Plate #</label>
+            <input id="shuttlePlateInput" class="text-input" type="text" maxlength="24" placeholder="D5430">
+          </div>
+          <div>
+            <label class="field-label" for="shuttlePriorityInput">Priority</label>
+            <select id="shuttlePriorityInput" class="text-input">
+              <option value="Lowest">Lowest</option>
+              <option value="Alternate">Alternate</option>
+              <option value="Highest">Highest</option>
+            </select>
+          </div>
+        </div>
+        <label class="field-label" for="shuttleNoteInput">Optional Note</label>
+        <input id="shuttleNoteInput" class="text-input" type="text" maxlength="240" placeholder="Optional interior note">
+        <div class="modal-actions">
+          <button class="btn btn-ghost" type="button" data-close="shuttleModal">Cancel</button>
+          <button class="btn btn-primary" type="submit">Save Shuttle</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Bulk Paste List -->
+  <div id="bulkModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="bulkModalTitle">
+    <div class="modal-backdrop" data-close="bulkModal"></div>
+    <div class="modal-content">
+      <h2 id="bulkModalTitle">Bulk Paste Shuttle List</h2>
+      <p class="modal-hint">Paste one shuttle per line. Blank lines and duplicate names are skipped automatically.</p>
+      <form id="bulkForm">
+        <label class="field-label" for="bulkGroupSelect">Group for Pasted Shuttles</label>
+        <select id="bulkGroupSelect" class="text-input">
+          <option value="Longterm">Longterm</option>
+          <option value="Employee">Employee</option>
+          <option value="Other">Other</option>
+        </select>
+        <label class="field-label" for="bulkTextarea">Shuttle Names</label>
+        <textarea id="bulkTextarea" class="text-area" rows="6" placeholder="Bus #64&#10;Bus #65&#10;Bus #66"></textarea>
+        <div class="radio-group">
+          <label class="radio-option">
+            <input type="radio" name="bulkMode" value="add" checked>
+            <span>Add to existing list</span>
+          </label>
+          <label class="radio-option">
+            <input type="radio" name="bulkMode" value="replace">
+            <span>Replace entire list</span>
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-ghost" type="button" data-close="bulkModal">Cancel</button>
+          <button class="btn btn-primary" type="submit">Apply List</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Share Read-Only Link -->
+  <div id="shareModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle">
+    <div class="modal-backdrop" data-close="shareModal"></div>
+    <div class="modal-content">
+      <h2 id="shareModalTitle">Read-Only Share Link</h2>
+      <p class="modal-hint">Anyone with this link can view totals, Done/Pending status, dated photos, and comments — they cannot edit, upload, or delete anything.</p>
+      <div id="shareStatusBox" class="share-status">No active share link.</div>
+      <div id="shareLinkWrap" class="share-link-wrap hidden">
+        <input id="shareLinkInput" class="text-input" type="text" readonly>
+        <button id="copyShareLinkBtn" class="btn btn-secondary" type="button">Copy</button>
+      </div>
+      <div class="modal-actions">
+        <button id="revokeShareBtn" class="btn btn-danger-outline hidden" type="button">Revoke Link</button>
+        <button id="createShareBtn" class="btn btn-primary" type="button">Create New Link</button>
+        <button class="btn btn-ghost" type="button" data-close="shareModal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Confirm -->
+  <div id="confirmModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal-backdrop" data-close="confirmModal"></div>
+    <div class="modal-content">
+      <h2 id="confirmTitle">Please Confirm</h2>
+      <p id="confirmMessage" class="modal-hint"></p>
+      <div class="modal-actions">
+        <button id="confirmCancelBtn" class="btn btn-ghost" type="button">Cancel</button>
+        <button id="confirmOkBtn" class="btn btn-danger" type="button">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Photo Lightbox -->
+  <div id="lightboxModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Full photo preview">
+    <div class="modal-backdrop" data-close="lightboxModal"></div>
+    <div class="lightbox-content">
+      <button class="lightbox-close btn btn-icon" type="button" data-close="lightboxModal" aria-label="Close preview">✕ Close</button>
+      <img id="lightboxImg" src="" alt="Shuttle detailing photo preview">
+      <div class="lightbox-meta">
+        <div id="lightboxTitle" class="lightbox-title"></div>
+        <div id="lightboxTimestamp" class="lightbox-time"></div>
+        <p id="lightboxComment" class="lightbox-comment"></p>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
